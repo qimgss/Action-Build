@@ -85,7 +85,7 @@ on:
         options:
           - KernelSU
           - KernelSU-Next
-          - SukiSU-Ultra
+          - SukiSU-Nova
           - ReSukiSU
           - NanSU
       RELEASE_TYPE:
@@ -265,7 +265,7 @@ jobs:
           echo "| BBR+ECN | ${{ env.CCM_STATUS }} | 网络拥塞控制与管理机制 |" >> $GITHUB_STEP_SUMMARY
           echo "| 网络功能拓展 | ${{ env.NETFILTER_STATUS }} | 网络功能拓展 |" >> $GITHUB_STEP_SUMMARY
           echo "| BBG分区保护 | ${{ env.LSM_BBG_STATUS }} | BBG分区保护 |" >> $GITHUB_STEP_SUMMARY
-          if ${{ inputs.KERNELSU_BRANCH =='‘SukiSU-Ultra' }}; then
+          if ${{ inputs.KERNELSU_BRANCH =='‘SukiSU-Nova' }}; then
             KSU_META="${{ github.event.inputs.KSU_META }}"
             [[ "$KSU_META" == */*/* ]] && KSU_META="${KSU_META##*/}"
             if [[ -z "$KSU_META" ]]; then
@@ -830,12 +830,12 @@ jobs:
               echo "KSU_BRANCH=KernelSU-Next" >> $GITHUB_OUTPUT
               echo "KSU_BRANCH=KernelSU-Next" >> $GITHUB_ENV
               ;;
-            SukiSU-Ultra)
+            SukiSU-Nova)
               BRANCH="main"
               ARTIFACT="manager"
-              echo "KSU_REPO=Sukisu-Ultra/Sukisu-Ultra" >> "$GITHUB_OUTPUT"
-              echo "KSU_BRANCH=SukiSU-Ultra" >> $GITHUB_OUTPUT
-              echo "KSU_BRANCH=SukiSU-Ultra" >> $GITHUB_ENV
+              echo "KSU_REPO=SukiSU-Nova/SukiSU-Nova" >> "$GITHUB_OUTPUT"
+              echo "KSU_BRANCH=SukiSU-Nova" >> $GITHUB_OUTPUT
+              echo "KSU_BRANCH=SukiSU-Nova" >> $GITHUB_ENV
               ;;
             ReSukisu)
               BRANCH="main"
@@ -888,9 +888,9 @@ jobs:
           cd "$GITHUB_WORKSPACE/kernel_workspace/kernel_platform"
           echo "KSU_BRANCH_VERSION=KernelSU-Next-$KSU_VERSION" >> $GITHUB_OUTPUT
 
-      - name: 添加SukiSU-Ultra
+      - name: 添加SukiSU-Nova
         id: add_sukisu_ultra
-        if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'SukiSU-Ultra' }}
+        if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'SukiSU-Nova' }}
         run: |
           cd kernel_workspace/kernel_platform
           MANAGER_BRANCH="${{ steps.manager.outputs.manager_branch }}"
@@ -909,7 +909,7 @@ jobs:
           [[ -n "$CUSTOM_TAG" ]] && echo "自定义版本标识: $CUSTOM_TAG" || echo "自定义版本标识: 未启用"
           [[ -n "$MANUAL_HASH" ]] && echo "手动指定 hash: $MANUAL_HASH" || echo "手动指定 hash: 未启用"
 
-          curl -LSs "https://raw.githubusercontent.com/SukiSU-Ultra/SukiSU-Ultra/builtin/kernel/setup.sh" | bash -s "$BRANCH_NAME"
+          curl -LSs "https://raw.githubusercontent.com/SukiSU-Nova/SukiSU-Nova/builtin/kernel/setup.sh" | bash -s "$BRANCH_NAME"
           cd ./KernelSU
 
           # 如果指定了手动 hash，就切换到该提交
@@ -919,7 +919,7 @@ jobs:
             SHORT_HASH=${MANUAL_HASH:0:8}
           fi
 
-          KSU_VERSION_TAG=$(curl -fsSL https://api.github.com/repos/SukiSU-Ultra/SukiSU-Ultra/releases/latest \
+          KSU_VERSION_TAG=$(curl -fsSL https://api.github.com/repos/SukiSU-Nova/SukiSU-Nova/releases/latest \
             | grep '"tag_name":' | sed -E 's/.*"v?([^"]+)".*/\1/')
           if [[ -z "$KSU_VERSION_TAG" || "$(printf '%s\n' "$KSU_VERSION_TAG" "3.1.7" | sort -V | head -n1)" != "3.1.7" ]]; then
             KSU_VERSION_TAG="3.1.7"
@@ -972,7 +972,7 @@ jobs:
           echo "KSU_BRANCH_VERSION=${{ env.KSU_BRANCH }}-${{ env.KSUVER }}" >> $GITHUB_OUTPUT
           echo "::endgroup::"
           
-          echo "KSU_BRANCH_VERSION=SukiSU-Ultra-$KSU_VERSION" >> $GITHUB_OUTPUT
+          echo "KSU_BRANCH_VERSION=SukiSU-Nova-$KSU_VERSION" >> $GITHUB_OUTPUT
 
       - name: 添加ReSukiSU
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'ReSukiSU' }}
@@ -1816,7 +1816,7 @@ jobs:
           KPN_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/patches/kpn"
           OUT_DIR="${GITHUB_WORKSPACE}/kernel_workspace/kernel_platform/out/Final-Image-Find"
           cd "${OUT_DIR}"
-          if [ "${{ github.event.inputs.KPM }}" = "KPM" ] || [ "${{ github.event.inputs.KERNELSU_BRANCH }}" = "SukiSU-Ultra" ] || [ "${{ github.event.inputs.KERNELSU_BRANCH }}" = "NanSU" ]; then
+          if [ "${{ github.event.inputs.KPM }}" = "KPM" ] || [ "${{ github.event.inputs.KERNELSU_BRANCH }}" = "SukiSU-Nova" ] || [ "${{ github.event.inputs.KERNELSU_BRANCH }}" = "NanSU" ]; then
             cp ${KPM_DIR}/patch_linux .
             chmod +x patch_linux
             ./patch_linux
