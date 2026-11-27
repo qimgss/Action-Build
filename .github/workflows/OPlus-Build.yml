@@ -566,7 +566,7 @@ jobs:
 
       - name: 安装Ccache-ECS
         run: |
-          LIB_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/lib"
+          LIB_DIR="${GITHUB_WORKSPACE}/lib"
           sudo cp -f "$LIB_DIR/ccache" /usr/bin/ccache && sudo chmod +x /usr/bin/ccache
 
       - name: 恢复Ccache
