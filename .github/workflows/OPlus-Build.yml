@@ -17,7 +17,7 @@ on:
         default: MAKE
         options:
           - BAZEL
-          - MAKE
+          - FAST
       BUILD_TARGET:
         type: choice
         description: "构建目标"
