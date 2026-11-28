@@ -537,7 +537,7 @@ jobs:
           mkdir kernel_workspace && cd kernel_workspace
 
           UPSTREAM_REPO="qimgss/Action-Build"
-          UPSTREAM_BRANCH="mainn"
+          UPSTREAM_BRANCH="main"
           SELF_REPO="${{ github.repository }}"
           SELF_BRANCH="${{ github.ref_name }}"
 
