@@ -530,17 +530,44 @@ jobs:
           sudo swapon /swapfile
           free -h
 
-      - name: 设置高速缓存环境
+      - name: 设置Git
+        run: |
+          git config --global user.name "qimgss"
+          git config --global user.email "qimgss@126.com"
+          mkdir kernel_workspace && cd kernel_workspace
+
+          UPSTREAM_REPO="qimgss/Action-Build"
+          UPSTREAM_BRANCH="mainn"
+          SELF_REPO="${{ github.repository }}"
+          SELF_BRANCH="${{ github.ref_name }}"
+
+          USE_REPO="$UPSTREAM_REPO"
+          USE_BRANCH="$UPSTREAM_BRANCH"
+
+          if [ "${SELF_REPO,,}" != "${UPSTREAM_REPO,,}" ]; then
+            git clone --filter=blob:none --no-checkout "https://github.com/${SELF_REPO}.git" -b "$SELF_BRANCH" probe
+            cd probe
+            git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+            git fetch --filter=blob:none upstream "$UPSTREAM_BRANCH"
+
+            AHEAD=$(git rev-list --no-merges --count "upstream/${UPSTREAM_BRANCH}..HEAD")
+            echo "fork 独有的非 Merge 提交数: $AHEAD"
+
+            if [ "$AHEAD" -gt 0 ]; then
+              USE_REPO="$SELF_REPO"
+              USE_BRANCH="$SELF_BRANCH"
+            fi
+            cd .. && rm -rf probe
+          fi
+          echo "使用仓库: $USE_REPO @ $USE_BRANCH"
+          git clone "https://github.com/${USE_REPO}.git" -b "$USE_BRANCH" Action-Build
+
+      - name: 设置缓存环境
         if: ${{ github.event.inputs.BUILD_NOCCACHE == 'false' }}
         run: |
           echo "CCACHE_DIR=$HOME/.ccache_${{ env.FILE }}" >> $GITHUB_ENV
           mkdir -p "$HOME/.ccache_${{ env.FILE }}"
           echo "set: $HOME/.ccache_${{ env.FILE }}"
-
-      - name: 设置Git
-        run: |
-          git config --global user.name "qimgss"
-          git config --global user.email "qimgss@126.com"
 
       - name: 拒绝检测
         run: |
@@ -563,9 +590,23 @@ jobs:
           chmod +x /tmp/check_rejects.sh
           echo "REJ_CHECKER=/tmp/check_rejects.sh" >> $GITHUB_ENV
 
+      - name: 恢复 APT 缓存
+        id: apt-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.apt-pkg-cache
+          key: apt-cache-${{ runner.os }}-${{ github.ref_name }}-v6
+
+      - name: 安装 Kotlin
+        run: |
+          KOTLIN_VERSION="2.4.10"
+          curl -sL "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip" -o kotlinc.zip
+          unzip -q kotlinc.zip -d "$HOME"
+          echo "$HOME/kotlinc/bin" >> "$GITHUB_PATH"
+
       - name: 安装Ccache-ECS
         run: |
-          LIB_DIR="${GITHUB_WORKSPACE}/lib"
+          LIB_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/lib"
           sudo cp -f "$LIB_DIR/ccache" /usr/bin/ccache && sudo chmod +x /usr/bin/ccache
 
       - name: 恢复Ccache
@@ -575,6 +616,14 @@ jobs:
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ runner.os }}-${{ github.ref_name }}-${{ github.event.inputs.FILE }}-${{ env.BUILD_METHOD }}-${{ github.event.inputs.FAST_BUILD == 'true' && 'alpha' || 'beta' }}-17.0
+
+      - name: 恢复 ThinLTO 缓存
+        if: ${{ github.event.inputs.BUILD_NOCACHE == 'false' && github.event.inputs.FAST_BUILD == 'true' }}
+        id: restore-thinlto
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ github.workspace }}/kernel_workspace/.thinlto-cache
+          key: thinlto-${{ runner.os }}-${{ github.ref_name }}-${{ github.event.inputs.FILE }}-17.0
 
       - name: 初始化Ccache
         if: ${{ github.event.inputs.BUILD_NOCCACHE == 'false' }}
