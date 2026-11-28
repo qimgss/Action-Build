@@ -1812,7 +1812,6 @@ jobs:
       - name: 使用 Bazel 编译
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.BUILD_METHOD == 'BAZEL' }}
         run: |
-          cd kernel_workspace
           if [ -f ./kernel_platform/build_with_bazel.py ]; then
             ./kernel_platform/oplus/bazel/oplus_modules_variant.sh ${{ env.CPUD }} ${{ env.BUILD_METHOD }}
             ./kernel_platform/build_with_bazel.py -t ${{ env.CPUD }} ${{ env.BUILD_METHOD }}
