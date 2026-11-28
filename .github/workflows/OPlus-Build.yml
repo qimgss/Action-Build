@@ -86,8 +86,7 @@ on:
           - KernelSU
           - KernelSU-Next
           - SukiSU-Nova
-          - ReSukiSU
-          - NanSU
+          - FinaSU
       RELEASE_TYPE:
         type: choice
         description: "Release发布形式"
@@ -842,19 +841,13 @@ jobs:
               echo "KSU_BRANCH=SukiSU-Nova" >> $GITHUB_OUTPUT
               echo "KSU_BRANCH=SukiSU-Nova" >> $GITHUB_ENV
               ;;
-            ReSukisu)
-              BRANCH="main"
+            FinaSU)
+              BRANCH="dev"
               ARTIFACT="manager"
-              echo "KSU_REPO=ReSukiSU/ReSukiSU" >> "$GITHUB_OUTPUT"
-              echo "KSU_BRANCH=ReSukiSU" >> $GITHUB_OUTPUT
-              echo "KSU_BRANCH=ReSukiSU" >> $GITHUB_ENV
+              echo "KSU_REPO=LyraVoid/FinaSU" >> "$GITHUB_OUTPUT"
+              echo "KSU_BRANCH=FinaSU" >> $GITHUB_OUTPUT
+              echo "KSU_BRANCH=FinaSU" >> $GITHUB_ENV
               ;;
-            NanSU)
-              BRANCH="main"
-              ARTIFACT="manager"
-              echo "KSU_REPO=Guxin12/NANSU" >> "$GITHUB_OUTPUT"
-              echo "KSU_BRANCH=NanSU" >> $GITHUB_OUTPUT
-              echo "KSU_BRANCH=NanSU" >> $GITHUB_ENV
           esac
 
           echo "manager_branch=$KSU_REPO" >> "$GITHUB_OUTPUT"
@@ -979,58 +972,137 @@ jobs:
           
           echo "KSU_BRANCH_VERSION=SukiSU-Nova-$KSU_VERSION" >> $GITHUB_OUTPUT
 
-      - name: 添加ReSukiSU
-        if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'ReSukiSU' }}
-        id: add_resukisu
+      - name: 添加 FinaSU
+        if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'FinaSU' }}
         run: |
-          echo "切换工作目录..."
           cd kernel_workspace/kernel_platform
-          MANAGER_BRANCH="${{ steps.manager.outputs.manager_branch }}"
           KSU_META="${{ github.event.inputs.KSU_META }}"
-          
-          echo "正在解析KSU_META..."
-          IFS='/' read -r BRANCH_NAME KSU_CUSTOM_TAG MANUAL_HASH <<< "$KSU_META"
 
-          echo "分支名: ${BRANCH_NAME:-builtin}"
-          echo "自定义标识: ${KSU_CUSTOM_TAG:-}"
-          echo "手动 hash: ${MANUAL_HASH:-}"
-            
-          echo "setup.sh"
-          curl -LSs "https://raw.githubusercontent.com/ReSukiSU/ReSukiSU/main/kernel/setup.sh" | bash
-
-          cd ./KernelSU
-
-          if [[ -n "$KSU_CUSTOM_TAG" ]]; then
-            echo "KSU_CUSTOM_TAG=$KSU_CUSTOM_TAG" >> $GITHUB_ENV
+          # 必须包含两个分隔符（至少四个字段）
+          if [[ "$(grep -o '/' <<< "$KSU_META" | wc -l)" -lt 3 ]]; then
+            echo "错误: KSU_META 参数缺少必要的分隔符 '/'，格式应为: 管理器分支名/内置分支名/自定义标识(可省略)/提交hash(可省略)"
+            exit 10
           fi
 
+          # 解析字段：分支 / 自定义标识 / 手动 hash
+          IFS='/' read -r KSU_MANAGER_BRANCH KSU_BUILTIN_BRANCH KSU_CUSTOM_TAG MANUAL_HASH <<< "$KSU_META"
+          echo "KSU_MANAGER_BRANCH=$KSU_MANAGER_BRANCH" >> $GITHUB_ENV
+          echo "KSU_BUILTIN_BRANCH=$KSU_BUILTIN_BRANCH" >> $GITHUB_ENV
+          [[ -n "$KSU_CUSTOM_TAG" ]] && echo "自定义版本标识: $KSU_CUSTOM_TAG" || echo "自定义版本标识: 未启用"
+          [[ -n "$MANUAL_HASH" ]] && echo "手动指定 hash: $MANUAL_HASH" || echo "手动指定 hash: 未启用"
+
+          curl -LSs "https://raw.githubusercontent.com/LyraVoid/FinaSU/${KSU_MANAGER_BRANCH}/kernel/setup.sh" | bash -s "$KSU_BUILTIN_BRANCH"
+          if [ -d common/drivers ]; then
+            DRV=common/drivers
+          else
+            DRV=drivers
+          fi
+          KSU_DIR=$(dirname "$(realpath "$DRV/kernelsu")")
+          echo "KSU_DIR=$KSU_DIR" >> "$GITHUB_ENV"
+          cd "$KSU_DIR"
+
+          # 如果指定了手动 hash，就切换到该提交
           if [[ -n "$MANUAL_HASH" ]]; then
-            git fetch origin "$BRANCH_NAME" --depth=50
+            git fetch origin "$KSU_BUILTIN_BRANCH" --depth=50
             git checkout "$MANUAL_HASH"
+            SHORT_HASH=${MANUAL_HASH:0:8}
           fi
 
-          KSU_VERSION=$(expr $(git rev-list --count "$MANAGER_BRANCH" 2>/dev/null || echo 13000) + 30700)
+          KSU_VERSION_TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/LyraVoid/FinaSU/releases/latest | sed -E 's#.*/tag/v?##' | grep -E '^[0-9]+(\.[0-9]+)*$' || true); KSU_VERSION_TAG=$(printf '%s\n' "$KSU_VERSION_TAG" "1.6.2" | sort -V | tail -n1)
+          echo "KSU_VERSION_TAG=$KSU_VERSION_TAG" >> $GITHUB_ENV
+
+          GIT_HASH=$(git rev-parse --short HEAD)
+          echo "GIT_HASH=$GIT_HASH"
+
+          # 组装版本号
+          if [[ -n "$MANUAL_HASH" ]]; then
+            USE_HASH="$SHORT_HASH"
+          else
+            USE_HASH="$GIT_HASH"
+          fi
+          if [[ -z "$KSU_CUSTOM_TAG" ]]; then
+            VERSION_FULL="v$KSU_VERSION_TAG-$USE_HASH@$KSU_BUILTIN_BRANCH"
+          else
+            VERSION_FULL="v$KSU_VERSION_TAG-$KSU_CUSTOM_TAG@$KSU_BUILTIN_BRANCH[$USE_HASH]"
+          fi
+
+          ESC_VERSION_FULL=$(printf '%s' "$VERSION_FULL" | sed 's/[&|\\/]/\\&/g')
+          ESC_KSU_VERSION_TAG=$(printf '%s' "$KSU_VERSION_TAG" | sed 's/[&|\\/]/\\&/g')
+
+          if grep -q '^KSU_VERSION_FULL := ' kernel/Kbuild; then
+            sed -i "s|^KSU_VERSION_FULL := .*|KSU_VERSION_FULL := $ESC_VERSION_FULL|" kernel/Kbuild
+          else
+            awk -v full="$VERSION_FULL" '
+              /^REPO_OWNER :=/ && !done {
+                print
+                print ""
+                print "KSU_VERSION_FULL := " full
+                done=1
+                next
+              }
+              { print }
+            ' kernel/Kbuild > kernel/Kbuild.tmp && mv kernel/Kbuild.tmp kernel/Kbuild
+          fi
+
+          if grep -q '^KSU_VERSION_API := ' kernel/Kbuild; then
+            sed -i "s|^KSU_VERSION_API := .*|KSU_VERSION_API := $ESC_KSU_VERSION_TAG|" kernel/Kbuild
+          fi
+
+          KSU_VERSION=$(expr $(git rev-list --count "$KSU_MANAGER_BRANCH" 2>/dev/null || echo 13000) + 30000)
           echo "KSUVER=$KSU_VERSION" >> $GITHUB_ENV
 
-      - name: 添加NanSU
-        id: add_nsu
-        if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'NanSU' }}
+          echo "::group::最终 Makefile 中版本信息及部分调试结果预览"
+          grep -nE '^(REPO_OWNER|REPO_NAME|REPO_BRANCH|KSU_VERSION_API|KSU_VERSION_FULL|VERSION_TAG|GIT_BIN|CURL_BIN)' kernel/Kbuild
+          echo "::endgroup::"
+
+      - name: 添加 FinaSU 管理器签名
+        if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'FinaSU' }}
         run: |
-          cd kernel_workspace/kernel_platform
-          MANAGER_BRANCH="${{ steps.manager.outputs.manager_branch }}"
-          curl -LSs "https://raw.githubusercontent.com/Guxin12/NANSU/refs/heads/builtin/kernel/setup.sh" | bash -s main
-          cd KernelSU
-          KSU_VERSION=$(expr $(curl -sI "https://api.github.com/repos/Guxin12/NANSU/commits?sha=${MANAGER_BRANCH}&per_page=1" | grep -i "link:" | sed -n 's/.*page=\([0-9]*\)>; rel="last".*/\1/p') "+" 30000)
-          echo "KSUVER=$KSU_VERSION" >> $GITHUB_ENV
-          echo "ksuver=$KSU_VERSION" >> $GITHUB_OUTPUT
-          echo "KSU_BRANCH_VERSION=${{ env.KSU_BRANCH }}-${{ env.KSUVER }}" >> $GITHUB_OUTPUT
-          sed -i "s/DKSU_VERSION=16/DKSU_VERSION=${KSU_VERSION}/" kernel/Kbuild
-          echo "KSU_BRANCH_VERSION=KernelSU-$KSU_VERSION" >> $GITHUB_OUTPUT
+          MGR_DIR=/tmp/mgr
+          mkdir -p "$MGR_DIR"
+          APK=""
+          RUN_ID=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "https://api.github.com/repos/LyraVoid/FinaSU/actions/workflows/build-manager.yml/runs?branch=$KSU_MANAGER_BRANCH&status=success&event=push&per_page=1" | jq -r '.workflow_runs[0].id // empty')
+          if [ -n "$RUN_ID" ]; then
+            ARTIFACT_URL=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "https://api.github.com/repos/LyraVoid/FinaSU/actions/runs/$RUN_ID/artifacts" | jq -r '.artifacts[] | select(.name == "manager") | .archive_download_url' | head -n 1)
+            if [ -n "$ARTIFACT_URL" ] && curl -sfL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -o "$MGR_DIR/manager.zip" "$ARTIFACT_URL" && unzip -j -o "$MGR_DIR/manager.zip" "*.apk" -d "$MGR_DIR"; then
+              APK=$(ls "$MGR_DIR"/*.apk | head -n 1)
+            fi
+          fi
+
+          if [ -z "$APK" ]; then
+            echo "❌ 未获取到 FinaSU 管理器 APK，无法提取签名"
+            exit 1
+          fi
+          echo "✅ 管理器 APK: $APK"
+          echo "MANAGER_APK=$APK" >> $GITHUB_ENV
+
+          CERT=$(python3 "$GITHUB_WORKSPACE/kernel_workspace/Action-Build/scripts/extract_manager_cert.py" "$APK" | head -n 1)
+          SIZE=$(echo "$CERT" | awk '{print $1}')
+          HASH=$(echo "$CERT" | awk '{print $2}')
+          if [[ ! "$SIZE" =~ ^0x[0-9a-fA-F]+$ ]] || [[ ! "$HASH" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "❌ 证书提取异常: size='$SIZE' hash='$HASH'"
+            exit 1
+          fi
+          echo "✅ 证书: size=$SIZE sha256=$HASH"
+
+          KBUILD="$KSU_DIR/kernel/Kbuild"
+          for pair in "KSU_EXPECTED_SIZE=$SIZE" "KSU_EXPECTED_HASH=$HASH"; do
+            k=${pair%%=*}
+            v=${pair#*=}
+            if ! grep -qE "^[[:space:]]*$k[[:space:]]*[:?]?=" "$KBUILD"; then
+              echo "❌ Kbuild 中找不到 $k 的默认定义，上游结构可能已变化"
+              exit 1
+            fi
+            sed -i -E "s|^([[:space:]]*$k[[:space:]]*[:?]?=).*|\1 $v|" "$KBUILD"
+          done
+          echo "::group::Kbuild 签名项"
+          grep -nE 'KSU_EXPECTED_(SIZE|HASH)' "$KBUILD"
+          echo "::endgroup::"
 
       - name: 应用KernelSU补丁
         if: steps.check_kernel_skip.outputs.skip != 'true'
         env:
-          FILE: ${{ github.event.inputs.FILE }}
+          FILE: ${{ env.FILE }}
         run: |
           cd kernel_workspace
           if [ "${{ github.event.inputs.SUSFS_META }}" != "-1" ]; then
