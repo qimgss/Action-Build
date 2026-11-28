@@ -1824,10 +1824,10 @@ jobs:
         run: |
           git clone https://github.com/qimgss/AnyKernel3 --depth=1
           rm -rf ./AnyKernel3/.git
-          mkdir -p kernel_workspace/kernel_platform/out/Final-Image-Find/
+          mkdir -p kernel_platform/out/Final-Image-Find/
           image_path=""
-          if [ -d "./kernel_workspace/kernel_platform/common/out/" ]; then
-            image_path=$(find "./kernel_workspace/kernel_platform/common/out/" -name "Image" | head -n 1)
+          if [ -d "./kernel_platform/common/out/" ]; then
+            image_path=$(find "./kernel_platform/common/out/" -name "Image" | head -n 1)
             if [ -n "$image_path" ]; then
               echo "✅ 使用 make 编译的统一路径，成功找到 Image 文件"
             fi
