@@ -790,7 +790,7 @@ jobs:
       - name: 自定义内核后缀 (如果设置)
         if: ${{ github.event.inputs.SUFFIX != '' && github.event.inputs.SUFFIX != '-1' }}
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
           SUFFIX="${{ github.event.inputs.SUFFIX }}"
           BUILD_METHOD="${{ github.event.inputs.BUILD_METHOD }}"
 
@@ -912,7 +912,7 @@ jobs:
         id: add_ksu
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'KernelSU' }}
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
           MANAGER_BRANCH="${{ steps.manager.outputs.manager_branch }}"
           curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/refs/heads/main/kernel/setup.sh" | bash -s main
           cd KernelSU
@@ -927,7 +927,7 @@ jobs:
         id: add_ksu_next
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'KernelSU-Next' }}
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
           MANAGER_BRANCH="${{ steps.manager.outputs.manager_branch }}"
           curl -LSs "https://raw.githubusercontent.com/pershoot/KernelSU-Next/refs/heads/dev/kernel/setup.sh" | bash -s dev-susfs
           cd KernelSU-Next
@@ -945,7 +945,7 @@ jobs:
         id: add_sukisu_ultra
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'SukiSU-Nova' }}
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
           MANAGER_BRANCH="${{ steps.manager.outputs.manager_branch }}"
           KSU_META="${{ github.event.inputs.KSU_META }}"
 
@@ -1030,7 +1030,7 @@ jobs:
       - name: 添加 FinaSU
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.KERNELSU_BRANCH == 'FinaSU' }}
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
           KSU_META="${{ github.event.inputs.KSU_META }}"
 
           # 必须包含两个分隔符（至少四个字段）
@@ -1227,7 +1227,7 @@ jobs:
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && fromJSON(env.KV1) >= 6 && fromJSON(env.KV2) >= 66 && env.SCHED_HMBIRD == 'false' }}
         run: |
           PATCH_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/patches"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           for p in ./kernel/sched/hmbird* ./vendor/oplus/kernel/cpu/sched_ext/hmbird*; do
             [ -d "$p" ] && {
               echo "源码中风驰代码已经存在，启用二次回退"
@@ -1245,7 +1245,7 @@ jobs:
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.UNICODE_BYPASS == 'true' }}
         run: |
           PATCH_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/patches"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           if [ "$KV1" -lt 6 ]; then
             patch -p1 --forward < "${PATCH_DIR}/unicode_bypass_fix_6.1-.patch" || true
           else
@@ -1258,7 +1258,7 @@ jobs:
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.RE_KERNEL == 'true' }}
         run: |
           RE_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Re-Kernel/LKM-Source"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           sed -i '/endmenu/i source "drivers/rekernel/Kconfig"' drivers/Kconfig
           sed -i '$a \#Re-Kernel Support\nobj-$(CONFIG_REKERNEL) += rekernel/' drivers/Makefile
           mkdir -p drivers/rekernel
@@ -1269,7 +1269,7 @@ jobs:
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.DROID_SPACES == 'true' }}
         run: |
           PATCH_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/patches"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           # 注释掉原始的 sysv 结构体定义
           sed -i 's/^\(\t\)struct sysv_sem\b.*sysvsem;/\1\/\/ struct sysv_sem\t\t\tsysvsem;/' include/linux/sched.h
           sed -i 's/^\(\t\)struct sysv_shm\b.*sysvshm;/\1\/\/ struct sysv_shm\t\t\tsysvshm;/' include/linux/sched.h
@@ -1330,7 +1330,7 @@ jobs:
         run: |
           set -euo pipefail
           LZ4_REPO="${GITHUB_WORKSPACE}/kernel_workspace/lz4_oplus"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           . "${LZ4_REPO}/apply_lz4_oplus.sh"
 
       - name: 应用 ZRAM
@@ -1348,7 +1348,7 @@ jobs:
           echo "ZRAM_SIZE=$ZRAM_SIZE" >> $GITHUB_ENV
 
           PATCH_DIR="${GITHUB_WORKSPACE}/kernel_workspace/SukiSU_patch/other/zram/zram_patch/${{ env.KERNEL_VERSION }}"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           if [[ "$KERNEL_VERSION" == "5.10" && "${CPU}" == mt* ]]; then
             sed -i 's/select CRYPTO_LZO/depends on CRYPTO_LZO/' ./mm/oplus_mm/hybridswap_zram/Kconfig
           fi
@@ -1364,7 +1364,7 @@ jobs:
       - name: 启用风驰内核
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && env.SCHED_HMBIRD == 'true' }}
         run: |
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           FILE="${{ env.FILE }}"
           CLEAN_FILE="${FILE//_bak/}"
           for p in ./kernel/sched/hmbird* ./vendor/oplus/kernel/cpu/sched_ext/hmbird*; do
@@ -1391,7 +1391,7 @@ jobs:
       - name: 添加 LSM_BBG
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.LSM_BBG == 'true' }}
         run: |
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           echo "正在启用内核级基带保护支持…"
           curl -LSs https://raw.githubusercontent.com/vc-teahouse/Baseband-guard/main/setup.sh | bash
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' ./security/Kconfig
@@ -1399,7 +1399,7 @@ jobs:
       - name: 启用NOMOUNT
         if: ${{ env.NOMOUNT == 'true' }}
         run: |
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           echo "正在启用NOMOUNT元模块支持…"
           curl -LSs https://raw.githubusercontent.com/maxsteeel/nomount/refs/heads/dev/kernel/setup.sh | bash -s dev
 
@@ -1407,7 +1407,7 @@ jobs:
       - name: 添加配置设置
         if: steps.check_kernel_skip.outputs.skip != 'true'
         run: |
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           CONFIG_FILE=./arch/arm64/configs/gki_defconfig
           MAKEFILE=./kernel/Makefile
           source "$GITHUB_WORKSPACE/kernel_workspace/Action-Build/scripts/defconfig_utils.sh"
@@ -1557,7 +1557,7 @@ jobs:
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.NETFILTER == 'true' }}
         run: |
           PATCH_DIR="${GITHUB_WORKSPACE}/kernel_workspace/Action-Build/patches"
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           if [[ "${CPU}" == sm* ]]; then
             echo "修复启用IPv6 NAT后可能出现的设备误报…"
             patch -p1 -F 3 < "${PATCH_DIR}/IPv6_NAT_FIX.patch"
@@ -1580,7 +1580,7 @@ jobs:
           fi
           echo "KBUILD_BUILD_TIMESTAMP=${DATESTR}" >> "$GITHUB_ENV"
           echo "KBUILD_BUILD_VERSION=1" >> "$GITHUB_ENV"
-          cd kernel_workspace/kernel_platform/
+          cd kernel_platform/
           for f in ./common/scripts/mkcompile_h ./"$KERNEL_REPOS"/scripts/mkcompile_h; do
             if [ -f "$f" ]; then
               echo "Patching mkcompile_h with BUILD_TIME=$DATESTR"
@@ -1600,7 +1600,7 @@ jobs:
 
       - name: 为新glibc修复libbpf
         run: |
-          cd kernel_workspace/kernel_platform/common
+          cd kernel_platform/common
           f="./tools/lib/bpf/libbpf.c"
           if [ -f "$f" ]; then
             sed -i -E 's/(\bres = )strstr\(sym_name, "\.llvm\."\)/\1(char *)strstr(sym_name, ".llvm.")/' "$f"
@@ -1612,7 +1612,7 @@ jobs:
         if: ${{ steps.check_kernel_skip.outputs.skip != 'true' && github.event.inputs.BUILD_METHOD == 'FAST' }}
         id: BUILD_METHOD
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
 
           # 自动检测 LLVM_IAS
           if [[ -f ./common/build.config.arm ]] && grep -q '^LLVM_IAS=1' ./common/build.config.arm; then
