@@ -1131,7 +1131,7 @@ jobs:
           echo "✅ 管理器 APK: $APK"
           echo "MANAGER_APK=$APK" >> $GITHUB_ENV
 
-          CERT=$(python3 "$GITHUB_WORKSPACE/kernel_workspace/scripts/extract_manager_cert.py" "$APK" | head -n 1)
+          CERT=$(find "$(pwd)" -name "extract_manager_cert.py" -exec python3 {} "$APK" \; | head -n 1)
           SIZE=$(echo "$CERT" | awk '{print $1}')
           HASH=$(echo "$CERT" | awk '{print $2}')
           if [[ ! "$SIZE" =~ ^0x[0-9a-fA-F]+$ ]] || [[ ! "$HASH" =~ ^[0-9a-fA-F]{64}$ ]]; then
