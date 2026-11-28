@@ -692,6 +692,12 @@ jobs:
             sed -i 's/if check_defconfig == None:/if False:  # check_defconfig == None:/' kernel_platform/build/kernel/kleaf/common_kernels.bzl
           fi
 
+      - name: 列出工作区结构
+        run: |
+          sudo apt install tree -y
+          cd $GITHUB_WORKSPACE
+          tree -d
+
       - name: 内核版本处理
         run: |
           cd kernel_platform
@@ -747,7 +753,7 @@ jobs:
 
       - name: Rust版本处理
         run: |
-          cd kernel_workspace/kernel_platform
+          cd kernel_platform
           # 从 build.config.constants 读取 RUSTC_VERSION
           RUSTC_VERSION=""
           if [[ -f ./common/build.config.constants ]]; then
